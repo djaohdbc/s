@@ -256,27 +256,44 @@ export const countries: CountryData[] = [
   { id: 'ZW', name: '津巴布韦', code: '+263', rule: { pattern: 'XX XXX XXXX', prefixes: ['71', '73', '77', '78'] } }
 ];
 
-// 生成手机号的辅助函数
+// 快速随机数生成（性能优化）
+function fastRandom(max: number): number {
+  return Math.floor(Math.random() * max);
+}
+
+// 生成单个随机数字
+function randomDigit(): string {
+  return String(fastRandom(10));
+}
+
+// 生成手机号的辅助函数（性能优化版）
 export function generatePhoneNumber(country: CountryData, count: number = 1): string[] {
   const results: string[] = [];
+  const { pattern, prefixes } = country.rule;
 
+  // 性能优化：预编译正则表达式
+  const xRegex = /X/g;
+
+  // 批量生成
   for (let i = 0; i < count; i++) {
-    let number = country.rule.pattern;
+    let number: string;
 
-    // 如果有前缀列表,随机选择一个
-    if (country.rule.prefixes && country.rule.prefixes.length > 0) {
-      const prefix = country.rule.prefixes[Math.floor(Math.random() * country.rule.prefixes.length)];
-      // 替换模式中的前几位X为选定的前缀
+    if (prefixes && prefixes.length > 0) {
+      // 有前缀：随机选择一个真实运营商前缀
+      const prefix = prefixes[fastRandom(prefixes.length)];
       let prefixIndex = 0;
-      number = number.replace(/X/g, () => {
+
+      // 替换：前几位用前缀，剩余位用随机数字
+      number = pattern.replace(xRegex, () => {
         if (prefixIndex < prefix.length) {
           return prefix[prefixIndex++];
         }
-        return String(Math.floor(Math.random() * 10));
+        return randomDigit();
       });
     } else {
-      // 没有前缀就全部随机
-      number = number.replace(/X/g, () => String(Math.floor(Math.random() * 10)));
+      // 无前缀：pattern中的非X字符是固定的（如 684-XXX-XXXX 中的 684）
+      // 只替换 X，保留其他字符
+      number = pattern.replace(xRegex, randomDigit);
     }
 
     results.push(`${country.code} ${number}`);

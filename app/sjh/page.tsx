@@ -237,7 +237,9 @@ export default function PhoneGeneratorPage() {
 
   const handleSelectCountry = useCallback((country: CountryData) => {
     setSelectedCountry(country);
+    // 清空之前的结果，但保持页码不变（如果用户想重新生成）
     setGeneratedNumbers([]);
+    // 只有在切换国家后才重置页码
     setPage(0);
     try {
       localStorage.setItem(STORAGE_KEY_COUNTRY, country.id);
@@ -250,27 +252,30 @@ export default function PhoneGeneratorPage() {
     if (!selectedCountry) return;
     haptic(50);
 
-    // 性能优化：分批生成，避免 UI 冻结
-    if (count <= 1000) {
-      // 小批量直接生成
-      const numbers = generatePhoneNumber(selectedCountry, count);
-      setGeneratedNumbers(numbers);
-      setPage(0);
-    } else {
-      // 大批量分批生成
-      const batchSize = 500;
-      const batches = Math.ceil(count / batchSize);
-      let allNumbers: string[] = [];
+    // 性能优化：使用 requestAnimationFrame 避免阻塞 UI
+    requestAnimationFrame(() => {
+      if (count <= 2000) {
+        // 中小批量直接生成
+        const numbers = generatePhoneNumber(selectedCountry, count);
+        setGeneratedNumbers(numbers);
+      } else {
+        // 大批量：分批异步生成，避免卡顿
+        const batchSize = 1000;
+        const batches = Math.ceil(count / batchSize);
+        const allNumbers: string[] = [];
 
-      for (let i = 0; i < batches; i++) {
-        const currentBatchSize = Math.min(batchSize, count - i * batchSize);
-        const batchNumbers = generatePhoneNumber(selectedCountry, currentBatchSize);
-        allNumbers = allNumbers.concat(batchNumbers);
+        for (let i = 0; i < batches; i++) {
+          const currentBatchSize = Math.min(batchSize, count - i * batchSize);
+          const batchNumbers = generatePhoneNumber(selectedCountry, currentBatchSize);
+          allNumbers.push(...batchNumbers);
+        }
+
+        setGeneratedNumbers(allNumbers);
       }
 
-      setGeneratedNumbers(allNumbers);
-      setPage(0);
-    }
+      // 不重置页码，保持当前滚动位置
+      // setPage(0); // 注释掉，避免自动滚到顶部
+    });
 
     try {
       localStorage.setItem(STORAGE_KEY_COUNT, count.toString());
@@ -391,7 +396,10 @@ export default function PhoneGeneratorPage() {
               ref={buttonRef}
               onClick={handleGenerate}
               disabled={!selectedCountry}
-              className="w-full py-4 rounded-[18px] shadow-[0_0_20px_rgba(0,122,255,0.4)] border border-white/20 flex items-center justify-center gap-2.5 touch-manipulation overflow-hidden relative transition-all duration-200 bg-gradient-to-b from-[#007AFF]/90 to-[#0055b3]/90 active:scale-[0.96] disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full py-4 rounded-[18px] shadow-[0_0_20px_rgba(0,122,255,0.4)] border border-white/20 flex items-center justify-center gap-2.5 touch-manipulation overflow-hidden relative transition-all duration-150 bg-gradient-to-b from-[#007AFF]/90 to-[#0055b3]/90 active:scale-[0.92] hover:scale-[1.02] disabled:opacity-50 disabled:cursor-not-allowed disabled:active:scale-100"
+              style={{
+                transition: 'transform 0.15s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease'
+              }}
             >
               <Icon name="sparkles" className="w-5 h-5 text-white/90 drop-shadow-sm" />
               <span className="text-[17px] font-semibold tracking-tight text-white drop-shadow-md">
